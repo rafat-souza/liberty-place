@@ -86,7 +86,7 @@ export function Navbar({ onMenuClick }: NavbarProps) {
           <Plus className="w-5 h-5 md:hidden" />
         </NavLink>
 
-        <div className="shrink-0 flex items-center">
+        <div className="hidden md:flex shrink-0 items-center">
           <LoginButton />
         </div>
       </div>

@@ -121,8 +121,8 @@ export function Wallet() {
           Wallet
         </h1>
         <p className="text-muted-foreground mt-2">
-          Connect your Lightning wallet using Nostr Wallet Connect (NWC) for
-          one-click payments in the chat.
+          Connect your Bitcoin Lightning wallet using Nostr Wallet Connect (NWC)
+          for one-click payments in the chat.
         </p>
       </div>
 

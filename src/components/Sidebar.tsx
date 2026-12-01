@@ -9,6 +9,8 @@ import {
   X,
 } from "lucide-react";
 
+import { LoginButton } from "./LoginButton";
+
 interface SidebarProps {
   isExpanded: boolean;
   toggleSidebar: () => void;
@@ -126,6 +128,9 @@ export function Sidebar({
           {(isExpanded || isMobileOpen) && <span>About</span>}
         </NavLink>
       </nav>
+      <div className="md:hidden border-t border-border p-3">
+        <LoginButton onProfileClick={closeMobileSidebar} />
+      </div>
     </aside>
   );
 }
