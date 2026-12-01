@@ -184,15 +184,15 @@ export default function Home() {
           const itemPrice = parseFloat(priceTag[1]);
           if (isNaN(itemPrice)) return false;
 
-          const min = minP ? parseFloat(minP) : 0;
-          const max = maxP ? parseFloat(maxP) : Infinity;
+          const min = minP ? Math.max(0, parseFloat(minP)) : 0;
+          const max = maxP ? Math.max(0, parseFloat(maxP)) : Infinity;
 
           return itemPrice >= min && itemPrice <= max;
         });
       }
 
       if (!isSearching) {
-        fetchedListings = fetchedListings.slice(0, 20);
+        fetchedListings = fetchedListings.slice(0, 100);
       }
 
       return fetchedListings;
@@ -476,21 +476,39 @@ export default function Home() {
               <div className="flex items-center gap-2">
                 <input
                   type="number"
+                  min={0}
                   placeholder="Min"
                   value={filters.minPrice}
-                  onChange={(e) =>
-                    setFilters({ ...filters, minPrice: e.target.value })
-                  }
+                  onKeyDown={(e) => {
+                    if (e.key === "-" || e.key === "e" || e.key === "E") {
+                      e.preventDefault();
+                    }
+                  }}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    if (val === "" || Number(val) >= 0) {
+                      setFilters({ ...filters, minPrice: val });
+                    }
+                  }}
                   className="w-full p-2 rounded bg-background border border-input text-foreground focus:outline-none focus:ring-2 focus:ring-ring text-sm"
                 />
                 <span className="text-muted-foreground">-</span>
                 <input
                   type="number"
+                  min={0}
                   placeholder="Max"
                   value={filters.maxPrice}
-                  onChange={(e) =>
-                    setFilters({ ...filters, maxPrice: e.target.value })
-                  }
+                  onKeyDown={(e) => {
+                    if (e.key === "-" || e.key === "e" || e.key === "E") {
+                      e.preventDefault();
+                    }
+                  }}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    if (val === "" || Number(val) >= 0) {
+                      setFilters({ ...filters, maxPrice: val });
+                    }
+                  }}
                   className="w-full p-2 rounded bg-background border border-input text-foreground focus:outline-none focus:ring-2 focus:ring-ring text-sm"
                 />
               </div>
