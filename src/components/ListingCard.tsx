@@ -35,10 +35,17 @@ export function ListingCard({ event }: ListingCardProps) {
   const sellerName = profile?.name || profile?.displayName || "Anonymous";
   const sellerPicture = profile?.image || profile?.picture;
 
+  const listingPath = `/listing/${event.encode()}`;
+  const linkState = {
+    rawEvent: event.rawEvent(),
+    sellerProfile: profile,
+  };
+
   return (
     <div className="flex flex-col overflow-hidden rounded-xl border border-border bg-card shadow-sm hover:shadow-md transition-shadow">
       <Link
-        to={`/listing/${event.id}`}
+        to={listingPath}
+        state={linkState}
         className="block w-full aspect-square bg-muted/10 border-b border-border overflow-hidden relative group cursor-pointer"
       >
         {imageUrl ? (
@@ -70,7 +77,11 @@ export function ListingCard({ event }: ListingCardProps) {
       <div className="p-4 space-y-3">
         <div>
           <h4 className="font-bold text-lg truncate" title={title}>
-            <Link to={`/listing/${event.id}`} className="hover:underline">
+            <Link
+              to={listingPath}
+              state={linkState}
+              className="hover:underline"
+            >
               {title}
             </Link>
           </h4>

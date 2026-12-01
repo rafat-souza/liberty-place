@@ -1,63 +1,124 @@
 import { useEffect, useState } from "react";
-import { useParams, useNavigate } from "react-router-dom";
-import { NDKEvent, type NDKUserProfile } from "@nostr-dev-kit/ndk";
+import { useParams, useNavigate, useLocation, Link } from "react-router-dom";
+import {
+  NDKEvent,
+  type NDKFilter,
+  type NDKUserProfile,
+  type NostrEvent,
+} from "@nostr-dev-kit/ndk";
+import { nip19 } from "nostr-tools";
 import toast from "react-hot-toast";
-import { Link } from "react-router-dom";
 
 import { useNDK } from "../providers/NDKProvider";
 import { useAuth } from "../providers/AuthProvider";
 import { useChatStore } from "../store/chatStore";
 
+interface ListingRouteState {
+  rawEvent?: NostrEvent;
+  sellerProfile?: NDKUserProfile | null;
+}
+
 export function ListingDetail() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const routeLocation = useLocation();
+  const routeState = routeLocation.state as ListingRouteState | null;
   const { ndk } = useNDK();
   const { currentUser } = useAuth();
 
-  const [event, setEvent] = useState<NDKEvent | null>(null);
-  const [profile, setProfile] = useState<NDKUserProfile | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const [event, setEvent] = useState<NDKEvent | null>(() =>
+    ndk && routeState?.rawEvent ? new NDKEvent(ndk, routeState.rawEvent) : null,
+  );
+  const [profile, setProfile] = useState<NDKUserProfile | null>(
+    routeState?.sellerProfile ?? null,
+  );
+  const [isLoading, setIsLoading] = useState(!routeState?.rawEvent);
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
 
   useEffect(() => {
     if (!ndk || !id) return;
 
-    const fetchListing = async () => {
-      try {
-        ndk.connect().catch(() => {});
+    let isMounted = true;
 
-        let fetchedEvent = null;
-        let attempts = 6;
+    if (routeState?.rawEvent) {
+      const stateEvent = new NDKEvent(ndk, routeState.rawEvent);
+      setEvent(stateEvent);
+      setIsLoading(false);
 
-        while (attempts > 0 && !fetchedEvent) {
-          fetchedEvent = await ndk.fetchEvent({ ids: [id] });
-
-          if (fetchedEvent) break;
-
-          await new Promise((resolve) => setTimeout(resolve, 500));
-          attempts--;
-        }
-
-        if (!fetchedEvent) {
-          toast.error("Listing not found.");
-          navigate("/");
-          return;
-        }
-
-        setEvent(fetchedEvent);
-
-        const fetchedProfile = await fetchedEvent.author.fetchProfile();
-        if (fetchedProfile) setProfile(fetchedProfile);
-      } catch (error) {
-        console.error("Error fetching listing:", error);
-        toast.error("Failed to load listing details.");
-      } finally {
-        setIsLoading(false);
+      if (!routeState.sellerProfile) {
+        stateEvent.author
+          .fetchProfile()
+          .then((p) => {
+            if (isMounted && p) setProfile(p);
+          })
+          .catch(() => {});
       }
+      return () => {
+        isMounted = false;
+      };
+    }
+
+    let filter: NDKFilter = { ids: [id], kinds: [30402] };
+    if (id.startsWith("naddr1")) {
+      try {
+        const decoded = nip19.decode(id);
+        if (decoded.type === "naddr") {
+          filter = {
+            kinds: [decoded.data.kind],
+            authors: [decoded.data.pubkey],
+            "#d": [decoded.data.identifier],
+          };
+        }
+      } catch {}
+    }
+
+    setIsLoading(true);
+    let settled = false;
+    let foundEvent: NDKEvent | null = null;
+
+    const sub = ndk.subscribe(filter, { closeOnEose: true });
+
+    const finish = (ev: NDKEvent | null) => {
+      if (settled || !isMounted) return;
+      settled = true;
+      clearTimeout(timeoutId);
+      sub.stop();
+
+      if (!ev) {
+        toast.error("Listing not found.");
+        setIsLoading(false);
+        navigate("/");
+        return;
+      }
+
+      setEvent(ev);
+      setIsLoading(false);
+
+      ev.author
+        .fetchProfile()
+        .then((p) => {
+          if (isMounted && p) setProfile(p);
+        })
+        .catch(() => {});
     };
 
-    fetchListing();
-  }, [ndk, id, navigate]);
+    const timeoutId = setTimeout(() => finish(foundEvent), 6000);
+
+    sub.on("event", (ev: NDKEvent) => {
+      foundEvent = ev;
+      finish(ev);
+    });
+
+    sub.on("eose", () => {
+      if (foundEvent) finish(foundEvent);
+    });
+
+    return () => {
+      isMounted = false;
+      clearTimeout(timeoutId);
+      sub.stop();
+    };
+  }, [ndk, id, navigate, routeState]);
 
   if (isLoading)
     return (
@@ -67,7 +128,6 @@ export function ListingDetail() {
     );
   if (!event) return null;
 
-  // Data extraction
   const title = event.tags.find((t) => t[0] === "title")?.[1] || "Untitled";
   const price = event.tags.find((t) => t[0] === "price")?.[1] || "0";
   const currency = event.tags.find((t) => t[0] === "price")?.[2] || "";
@@ -104,7 +164,7 @@ export function ListingDetail() {
     setProductContext({
       title: title,
       image: images.length > 0 ? images[0] : undefined,
-      listingId: id || "",
+      listingId: event.id || id || "",
     });
     setActiveContact(event.pubkey);
     setIsOpen(true);

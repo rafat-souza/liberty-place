@@ -109,6 +109,7 @@ export default function Home() {
     if (!ndk || !isConnected || !isFollowsLoaded) return;
 
     let isMounted = true;
+    let subscription: ReturnType<typeof ndk.subscribe> | null = null;
 
     const q = searchParams.get("q") || "";
     const loc = searchParams.get("region") || "";
@@ -256,7 +257,9 @@ export default function Home() {
           filter["#g"] = finalHashes;
         }
 
-        const subscription = ndk.subscribe(filter, { closeOnEose: true });
+        if (!isMounted) return;
+
+        subscription = ndk.subscribe(filter, { closeOnEose: true });
 
         subscription.on("event", (event: NDKEvent) => {
           if (isMounted) {
@@ -285,6 +288,7 @@ export default function Home() {
 
     return () => {
       isMounted = false;
+      subscription?.stop();
     };
   }, [
     searchParams,
