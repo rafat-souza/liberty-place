@@ -529,6 +529,7 @@ export default function Home() {
                 <option value="USD">USD ($)</option>
                 <option value="BRL">BRL (R$)</option>
                 <option value="EUR">EUR (€)</option>
+                <option value="PYG">PYG (₲)</option>
                 <option value="BTC">BTC (₿)</option>
                 <option value="SATS">SATS</option>
               </select>
