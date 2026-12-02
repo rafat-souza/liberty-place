@@ -200,7 +200,7 @@ export function Profile() {
 
   const npub = currentUser?.npub || "";
   const shareUrl = currentUser
-    ? `${window.location.origin}/#/seller/${currentUser.pubkey}`
+    ? `${window.location.origin}/liberty-place/#/seller/${currentUser.pubkey}`
     : "";
 
   const handleCopyNpub = () => {

@@ -210,7 +210,7 @@ export function SellerProfile() {
   const bio = profile?.about || "This user still didn't add a bio.";
 
   const npub = pubkey ? new NDKUser({ pubkey }).npub : "";
-  const shareUrl = `${window.location.origin}/#/seller/${pubkey}`;
+  const shareUrl = `${window.location.origin}/liberty-place/#/seller/${pubkey}`;
 
   const handleCopyNpub = () => {
     if (!npub) return;
