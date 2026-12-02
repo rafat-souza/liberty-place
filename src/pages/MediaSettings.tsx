@@ -6,6 +6,7 @@ import { UploadCloud, Plus, Trash2, ChevronLeft } from "lucide-react";
 export function MediaSettings() {
   const [serversData, setServersData] = useState<string[]>([]);
   const [newServer, setNewServer] = useState("");
+  const [isAdding, setIsAdding] = useState(false);
 
   useEffect(() => {
     const savedServers = JSON.parse(
@@ -14,19 +15,29 @@ export function MediaSettings() {
     setServersData(savedServers);
   }, []);
 
-  const handleAddServer = (e: React.FormEvent) => {
+  const handleAddServer = async (e: React.FormEvent) => {
     e.preventDefault();
 
     let url = newServer.trim().toLowerCase();
-
     if (!url) return;
 
     if (!url.startsWith("http://") && !url.startsWith("https://")) {
       url = "https://" + url;
     }
 
-    if (url.endsWith("/")) {
-      url = url.slice(0, -1);
+    try {
+      const parsed = new URL(url);
+      if (
+        (parsed.protocol !== "https:" && parsed.protocol !== "http:") ||
+        !parsed.hostname.includes(".")
+      ) {
+        toast.error("Please enter a valid URL (e.g. https://nostr.build).");
+        return;
+      }
+      url = parsed.origin;
+    } catch {
+      toast.error("Invalid URL format.");
+      return;
     }
 
     if (serversData.includes(url)) {
@@ -34,11 +45,41 @@ export function MediaSettings() {
       return;
     }
 
-    const updatedServers = [...serversData, url];
-    setServersData(updatedServers);
-    localStorage.setItem("app_media_servers", JSON.stringify(updatedServers));
-    setNewServer("");
-    toast.success("Media server added!");
+    setIsAdding(true);
+    const toastId = toast.loading("Verifying media server...");
+
+    try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 5000);
+
+      const response = await fetch(`${url}/.well-known/nostr/nip96.json`, {
+        method: "GET",
+        signal: controller.signal,
+      });
+      clearTimeout(timeoutId);
+
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+
+      const data = await response.json();
+      if (!data || typeof data.api_url !== "string") {
+        throw new Error("Invalid NIP-96 response");
+      }
+
+      const updatedServers = [...serversData, url];
+      setServersData(updatedServers);
+      localStorage.setItem("app_media_servers", JSON.stringify(updatedServers));
+      setNewServer("");
+      toast.success("Media server verified and added!", { id: toastId });
+    } catch (error) {
+      console.error("Failed to verify media server:", error);
+      toast.error("Server unreachable or not a valid NIP-96 media server.", {
+        id: toastId,
+      });
+    } finally {
+      setIsAdding(false);
+    }
   };
 
   const handleRemoveServer = (urlToRemove: string) => {
@@ -96,14 +137,21 @@ export function MediaSettings() {
               value={newServer}
               onChange={(e) => setNewServer(e.target.value)}
               placeholder="https://nostr.build"
+              disabled={isAdding}
               className="flex-1 px-4 py-2 rounded-md bg-background border border-input text-sm focus:outline-none focus:ring-2 focus:ring-ring"
             />
             <button
               type="submit"
-              disabled={!newServer.trim()}
+              disabled={!newServer.trim() || isAdding}
               className="bg-primary text-primary-foreground px-4 py-2 rounded-md font-medium hover:bg-primary/90 transition-colors disabled:opacity-50 flex items-center gap-2 cursor-pointer"
             >
-              <Plus className="w-4 h-4" /> Add Server
+              {isAdding ? (
+                "Verifying..."
+              ) : (
+                <>
+                  <Plus className="w-4 h-4" /> Add Server
+                </>
+              )}
             </button>
           </form>
         </div>
